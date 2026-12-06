@@ -4,6 +4,7 @@ pydantic-settings>=2.4,<3
 sqlalchemy>=2.0,<3
 sqlglot>=25,<30
 openai>=1.40,<3
+vanna[openai,fastapi]>=2,<3
 chromadb>=0.5,<2
 sentence-transformers>=3,<6
 pypdf>=5,<7
