@@ -1,71 +1,93 @@
-# InsightFlow AI
+# InsightFlow AI — AI Analyst & Knowledge Agent Platform
 
-**InsightFlow AI** is a general-purpose AI analyst and knowledge workspace. Users connect an authorized SQL database, upload documents, and ask questions that may require structured-data analysis, document retrieval, or both.
+Ask questions across a SQL database and uploaded documents. InsightFlow routes questions to structured-data analysis, document retrieval, or both, then synthesizes evidence into an answer.
 
-The goal is to produce useful, evidence-backed answers—not simply generate SQL or retrieve chunks. Answers should expose relevant data, cite document evidence, explain uncertainty, and optionally present charts or reports.
+## Implemented foundation
 
-> **Project status:** Phase 1 — product definition and architecture. This repository is being built incrementally; the current documentation describes the intended design, not a claim that all components are implemented.
+- FastAPI backend and React/Vite starter interface.
+- Groq inference through its OpenAI-compatible API.
+- SQLAlchemy models, SQLite learning database and sample-data seeder.
+- Groq Text-to-SQL baseline with SQLGlot read-only validation and SQLAlchemy execution.
+- Vanna 2.x + Groq standalone SQL-agent learning runner (port 8001).
+- PDF/TXT/MD ingestion, chunking, Sentence Transformers embeddings and persistent Chroma retrieval.
+- SQL / documents / hybrid routing and evidence-aware answer synthesis.
+- Docker, GitHub Actions test workflow and starter automated tests.
 
-## Example
+## Quick start
 
-A user asks: *“What were the main trends in product sales, and what do the uploaded reports say about the reasons behind those trends?”*
+Requirements: Python 3.11+, Node.js 18+ (frontend), and a Groq API key.
 
-The platform should:
-1. Identify which parts require database analysis and which require document evidence.
-2. Query only the connected data the user is authorized to access.
-3. Retrieve relevant passages from the user's documents.
-4. Calculate and compare results using deterministic code where appropriate.
-5. Present a concise answer with SQL/data provenance, document citations, and a chart when useful.
-6. State clearly when evidence is missing, conflicting, or insufficient.
-
-## Product principles
-
-- **Evidence over confidence:** distinguish retrieved facts, computed results, and model-generated interpretation.
-- **Least privilege:** database credentials and user data are isolated; generated SQL is validated and constrained before execution.
-- **Explicit boundaries:** the LLM proposes and explains; backend code enforces authorization, executes SQL, and performs deterministic calculations.
-- **Useful orchestration:** use a small orchestrator and specialized tools. Do not add agents solely to claim a multi-agent architecture.
-- **Evaluated behavior:** test SQL correctness, retrieval quality, citations, routing, safety, and end-to-end task completion.
-
-## Intended architecture
-
-- **Frontend:** React application for chat, data-source setup, document upload, result inspection, citations, and visualizations.
-- **API:** Python + FastAPI for authentication boundaries, request validation, and application services.
-- **SQL subsystem:** SQLAlchemy for database connectivity and controlled execution; Vanna 2.x as the Text-to-SQL subsystem.
-- **Knowledge subsystem:** document parsing, chunking, embeddings, and vector retrieval (PostgreSQL + pgvector as the planned shared persistence layer).
-- **Orchestration:** an application-level orchestrator coordinating SQL, retrieval, analysis, and verification. LangGraph may be introduced when stateful multi-step workflows justify it.
-- **Inference:** Groq API, accessed through a provider adapter so model/provider changes do not leak across the application.
-- **Quality and operations:** automated evaluation, tests, structured logs, tracing, Docker, and CI.
-
-See [Architecture](docs/architecture.md), [Requirements](docs/requirements.md), [API boundaries](docs/api-contract.md), [Initial data model](docs/data-model.md), and [Architecture decisions](docs/decisions/).
-
-## Repository map
-
-```text
-backend/          API, application services, SQL and knowledge subsystems
-frontend/         React client (planned)
-docs/             requirements, architecture, API contracts, decisions
-evaluation/       evaluation datasets, metrics, and harness (planned)
-infrastructure/   local development and deployment assets (planned)
-tests/            automated tests
+```bash
+cp .env.example .env
+# Add GROQ_API_KEY to .env
+python -m venv .venv
+# Windows: .venv\\Scripts\\activate
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+python scripts/seed_db.py
+uvicorn backend.main:app --reload
 ```
 
-## Development status
+Open `http://127.0.0.1:8000/docs` for the API and `http://127.0.0.1:8000` for the health/root response.
 
-| Phase | Scope | Status |
+Frontend:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open the Vite URL (usually `http://localhost:5173`).
+
+## Learn Vanna 2.x + Groq
+
+With `GROQ_API_KEY` configured and the SQLite sample DB seeded:
+
+```bash
+python scripts/run_vanna_agent.py
+```
+
+This starts the standalone Vanna learning server on port 8001. See [Vanna + Groq guide](docs/vanna-groq.md). The runner currently expects SQLite. The main application uses its own SQLAlchemy/SQLGlot baseline so its hybrid SQL+RAG orchestrator remains explicit; Vanna is isolated as the SQL-agent subsystem to avoid competing orchestrators.
+
+## API
+
+- `GET /api/v1/health`
+- `POST /api/v1/chat` — JSON body: `{"question":"What are the top products by revenue?"}`
+- `POST /api/v1/documents` — multipart file upload; PDF, TXT and Markdown accepted.
+
+## Architecture and design
+
+Read [requirements](docs/requirements.md), [architecture](docs/architecture.md), [API contract](docs/api-contract.md), [data model](docs/data-model.md), and [architecture decisions](docs/decisions/).
+
+## Validation
+
+```bash
+pytest
+ruff check backend tests scripts
+```
+
+The CI workflow runs tests. Install frontend dependencies and run `npm run build` from `frontend/` to validate the UI bundle.
+
+## Known limitations — do not treat this as production-ready
+
+- The Vanna runner uses Vanna's demo memory and cookie/email resolver; replace them with durable, authenticated, user-scoped implementations before deployment.
+- Chroma and the local embedding model are for learning; use managed PostgreSQL + pgvector/object storage for shared deployments.
+- The SQL baseline is read-only and AST-validated, but production systems also need per-user database credentials, strict table/column allowlists, query timeouts, row-level controls and audit logs.
+- The API currently has no authentication or tenant isolation. Do not connect sensitive production databases.
+- The current answer flow returns document snippets as evidence; formal page/section citation extraction and hybrid evaluation need additional work.
+
+## Project phases
+
+| Phase | Focus | Status |
 |---|---|---|
-| 1 | Requirements, architecture, contracts, initial data model | In progress |
-| 2 | SQLAlchemy connectivity, sample database, Vanna + Groq, safe SQL | Not started |
-| 3 | Document ingestion, embeddings, vector retrieval, citations | Not started |
-| 4 | Orchestration and multi-step workflows | Not started |
-| 5 | Evidence fusion, analysis, verification, charts/reports | Not started |
-| 6 | React user experience | Not started |
-| 7 | Security hardening, evaluation, observability | Not started |
-| 8 | Deployment and portfolio demo | Not started |
+| 1 | Product requirements, architecture, API and data model | Documented |
+| 2 | SQLAlchemy database, Groq SQL, Vanna learning runner, SQL safety | Starter implemented |
+| 3 | Document ingestion, embeddings and vector retrieval | Starter implemented |
+| 4 | SQL / RAG / hybrid orchestration | Starter implemented |
+| 5 | Evidence synthesis and answer verification | Basic synthesis implemented; formal verifier/evals pending |
+| 6 | React chat and document upload UI | Starter implemented |
+| 7 | Auth, tenant isolation, observability and hardened evaluation | Pending |
+| 8 | Production deployment, monitoring and portfolio demo | Starter Docker/CI; deployment pending |
 
-## Local setup
-
-Implementation-specific setup instructions will be added with Phase 2. Do not put API keys or database passwords in source control. A future `.env.example` will document required configuration without containing secrets.
-
-## Security note
-
-This is a portfolio project under active development, not a production-ready service. Do not connect sensitive or production databases until authentication, tenant isolation, credential handling, query controls, and audit logging have been implemented and reviewed.
+This is an actively developed portfolio learning project. Verify dependency compatibility and run the tests in your environment before relying on it.
